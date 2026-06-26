@@ -1,0 +1,87 @@
+Projeto: TPC-H (Q1–Q3) em Redis (Python)
+
+Este diretório contém scripts em Python para importar dados do benchmark TPC-H (arquivos .tbl) para o Redis, modelando os dados para executar as três primeiras queries (Q1, Q2 e Q3) com foco em desempenho.
+
+Estrutura
+- data\
+  - Arquivos .tbl do TPC-H (ex.: lineitem.tbl, orders.tbl, customer.tbl, part.tbl, partsupp.tbl, supplier.tbl, nation.tbl, region.tbl)
+- load\
+  - Scripts de importação/modelagem para Redis
+- queries\
+  - Scripts das consultas Q1, Q2 e Q3 no Redis
+- test\
+  - Scripts de teste (benchmark local) das queries
+- report\
+  - Relatório do projeto
+
+Pré-requisitos
+- Windows (PowerShell) + Python 3.11+ (ou compatível)
+- Redis em execução em localhost:6379
+- Dependência Python: redis (redis-py)
+
+Instalação da dependência Python
+No ambiente Python do projeto:
+pip install redis
+
+Subir o Redis (opção com Docker)
+docker run --name redis-tpch -p 6379:6379 -d redis:latest
+
+Dados do TPC-H
+- Coloque os arquivos .tbl em:
+  scripts\data\
+- Os scripts assumem esse caminho de dados (relativo ao próprio arquivo Python).
+
+Importação e execução (Redis)
+
+Query 1 (Q1)
+1) Importa lineitem e pré-agrega os grupos da Q1
+cd .\load
+python .\import_lineitem.py
+
+2) Executa a Q1
+cd ..\queries
+python .\query1.py
+
+Observação: a Q1 usa pré-agregação por (returnflag, linestatus) e evita varrer o Redis inteiro.
+
+Query 2 (Q2)
+1) Importa part/supplier/partsupp/nation/region e materializa o resultado final da Q2 (EUROPE, size=15, BRASS)
+cd .\load
+python .\import_q2.py
+
+2) Executa a Q2 (apenas leitura das linhas materializadas)
+cd ..\queries
+python .\query2.py
+
+Observação: a Q2 foi otimizada com desnormalização e materialização; a consulta lê uma lista ordenada de chaves e busca os hashes em pipeline.
+
+Query 3 (Q3)
+1) Importa customer/orders/lineitem e materializa o resultado final da Q3 (BUILDING, data=1995-03-15)
+cd .\load
+python .\import_q3.py
+
+2) Executa a Q3 (apenas leitura das linhas materializadas)
+cd ..\queries
+python .\query3.py
+
+Observação: a Q3 imprime muitas linhas (11.620 no SF1 usado aqui), então o tempo observado pode ser dominado pela saída no terminal.
+
+Testes (benchmark local 10x)
+Os testes executam 10 vezes cada query e no final mostram:
+- média de itens encontrados
+- média de tempo de execução
+
+cd .\test
+python .\test_q1.py
+python .\test_q2.py
+python .\test_q3.py
+
+Observação: os testes suprimem a impressão das linhas detalhadas das queries para não distorcer o tempo medido, capturando apenas os valores finais (itens e tempo).
+
+Arquivos principais
+- load\import_lineitem.py: importação + pré-agregação da Q1
+- load\import_q2.py: importação + materialização da Q2
+- load\import_q3.py: importação + materialização da Q3
+- queries\query1.py: execução da Q1 (lê agregados q1:*)
+- queries\query2.py: execução da Q2 (lê estrutura materializada)
+- queries\query3.py: execução da Q3 (lê estrutura materializada)
